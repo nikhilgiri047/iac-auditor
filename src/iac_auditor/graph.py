@@ -29,29 +29,45 @@ class ResourceGraph:
         self.edges: List[Dict[str, str]] = []
         self.out_edges: Dict[str, Set[str]] = defaultdict(set)
         self.in_edges: Dict[str, Set[str]] = defaultdict(set)
+        self._labels: Dict[str, List[str]] = defaultdict(list)
+        for resource in self.resources:
+            label = (resource.meta.get("labels") or {}).get("app")
+            if label:
+                self._labels[str(label)].append(resource.id)
         self._build()
+
+    def _resolve(self, ref: str) -> List[tuple]:
+        """Resolve one reference to ``(target_id, kind)`` pairs.
+
+        Kubernetes selectors are stored as ``app:<label>``; expand them to every
+        workload carrying that label so Service → Deployment edges exist.
+        """
+        if ref.startswith("app:"):
+            return [(target, "label") for target in self._labels.get(ref[4:], [])]
+        return [(ref, "reference")]
 
     def _build(self) -> None:
         seen = set()
         for resource in self.resources:
             for ref in sorted(resource.refs):
-                if ref == resource.id:
-                    continue
-                key = (resource.id, ref)
-                if key in seen:
-                    continue
-                seen.add(key)
-                target = self.nodes.get(ref)
-                self.edges.append(
-                    {
-                        "source": resource.id,
-                        "target": ref,
-                        "kind": "reference",
-                        "resolved": "true" if target is not None else "false",
-                    }
-                )
-                self.out_edges[resource.id].add(ref)
-                self.in_edges[ref].add(resource.id)
+                for target_id, kind in self._resolve(ref):
+                    if target_id == resource.id:
+                        continue
+                    key = (resource.id, target_id)
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    resolved = target_id in self.nodes
+                    self.edges.append(
+                        {
+                            "source": resource.id,
+                            "target": target_id,
+                            "kind": kind,
+                            "resolved": "true" if resolved else "false",
+                        }
+                    )
+                    self.out_edges[resource.id].add(target_id)
+                    self.in_edges[target_id].add(resource.id)
 
     # -- analysis ------------------------------------------------------
     def dependents(self, resource_id: str) -> Set[str]:
@@ -178,16 +194,19 @@ class ResourceGraph:
                     "dependencies": len(self.out_edges.get(resource.id, ())),
                 }
             )
+        resolved = [e for e in self.edges if e["resolved"] == "true"]
+        unresolved = [e for e in self.edges if e["resolved"] == "false"]
         return {
             "nodes": nodes,
-            "edges": [e for e in self.edges if e["resolved"] == "true"],
-            "unresolved_edges": [e for e in self.edges if e["resolved"] == "false"],
+            "edges": resolved,
+            "unresolved_edges": unresolved,
             "cycles": self.cycles(),
             "orphans": self.orphans(),
             "exposure_paths": self.exposed_paths(),
             "stats": {
                 "nodes": len(nodes),
-                "edges": len(self.edges),
+                "edges": len(resolved),
+                "unresolved_edges": len(unresolved),
                 "max_fan_out": max((len(v) for v in self.in_edges.values()), default=0),
             },
         }

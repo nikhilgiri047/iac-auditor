@@ -378,14 +378,60 @@ def parse(source: str, filename: str = "<string>") -> Body:
 
 
 REFERENCE_RE = re.compile(r"\b([a-z][a-z0-9_]*)\.([A-Za-z0-9_\-]+)(?:\.[A-Za-z0-9_\-\[\]\"']+)*")
+INTERPOLATION_RE = re.compile(r"\$\{([^}]*)\}")
+META_SCOPES = {"var", "local", "module", "data", "path", "each", "count", "self", "terraform"}
+
+
+def mask_strings(raw: str) -> str:
+    """Blank out string literals and comments, keeping ``${...}`` expressions.
+
+    Attribute values such as ``instance_type = "m5.24xlarge"`` look exactly like
+    HCL references, so they must not be scanned as such. Only interpolations
+    inside a string can contain real references.
+    """
+    out: List[str] = []
+    i, n = 0, len(raw or "")
+    while i < n:
+        ch = raw[i]
+        if ch == '"':
+            j = i + 1
+            inner: List[str] = []
+            while j < n:
+                if raw[j] == "\\" and j + 1 < n:
+                    j += 2
+                    continue
+                if raw[j] == '"':
+                    break
+                inner.append(raw[j])
+                j += 1
+            for match in INTERPOLATION_RE.finditer("".join(inner)):
+                out.append(" " + match.group(1) + " ")
+            out.append(" ")
+            i = j + 1
+            continue
+        if ch == "#" or raw.startswith("//", i):
+            newline = raw.find("\n", i)
+            i = n if newline == -1 else newline
+            continue
+        if raw.startswith("/*", i):
+            end = raw.find("*/", i + 2)
+            i = n if end == -1 else end + 2
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
 
 
 def extract_references(raw: str) -> set:
-    """Return ``type.name`` resource addresses referenced inside raw HCL text."""
+    """Return ``type.name`` resource addresses referenced by an HCL fragment."""
     refs = set()
-    for match in REFERENCE_RE.finditer(raw or ""):
+    for match in REFERENCE_RE.finditer(mask_strings(raw)):
         owner, name = match.group(1), match.group(2)
-        if owner in ("var", "local", "module", "data", "path", "each", "count", "self", "terraform"):
+        if owner in META_SCOPES:
+            continue
+        # Real Terraform resource types are namespaced (``aws_s3_bucket``,
+        # ``google_storage_bucket``, ``random_id``); digits-and-dots values are not.
+        if "_" not in owner:
             continue
         refs.add(f"{owner}.{name}")
     return refs

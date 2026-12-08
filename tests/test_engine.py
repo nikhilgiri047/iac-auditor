@@ -102,6 +102,51 @@ def test_graph_edges_cycles_and_blast_radius():
     assert payload["edges"]
 
 
+def test_graph_resolves_kubernetes_label_selectors():
+    project = parse_files(
+        [
+            (
+                "app.yaml",
+                """
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: shop
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      containers:
+        - name: c
+          image: busybox:1.36
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  namespace: shop
+spec:
+  selector:
+    app: api
+  ports:
+    - port: 80
+""",
+            )
+        ]
+    )
+    graph = ResourceGraph(project.resources).to_dict()
+    pairs = {(edge["source"], edge["target"]) for edge in graph["edges"]}
+    assert ("Service.shop/api", "Deployment.shop/api") in pairs
+    assert graph["stats"]["edges"] == len(graph["edges"])
+
+
 def test_duplicate_findings_are_deduplicated():
     text = """
     resource "aws_s3_bucket" "b" {

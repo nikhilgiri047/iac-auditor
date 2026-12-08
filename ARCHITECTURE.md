@@ -61,7 +61,7 @@ A single normalized shape is what lets one rule engine serve three formats, and 
 
 ### Reference extraction and the graph
 
-`extract_references` scans raw block text for `type.name` patterns, skipping meta scopes (`var`, `local`, `module`, `data`, `path`, …). Kubernetes references come from `valueFrom.secretKeyRef`, `envFrom`, volumes and `serviceAccountName`, resolved to `Secret.namespace/name` style ids.
+`extract_references` masks string literals and comments before scanning for `type.name` patterns — `instance_type = "m5.24xlarge"` is an attribute value, not a reference — while keeping the contents of `${...}` interpolations, and skips meta scopes (`var`, `local`, `module`, `data`, `path`, …). Kubernetes references come from `valueFrom.secretKeyRef`, `envFrom`, volumes and `serviceAccountName` (resolved to `Secret.namespace/name`), plus `app: <label>` selectors that the graph expands to every workload carrying that label, which is what produces Service → Deployment edges.
 
 `ResourceGraph` then computes:
 

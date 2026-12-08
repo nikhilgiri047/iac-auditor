@@ -17,6 +17,7 @@ TERRAFORM_META_BLOCKS = {
     "variable",
     "output",
     "locals",
+    "data",
     "moved",
     "import",
     "check",
@@ -200,6 +201,12 @@ def _kubernetes_resources(text: str, path: str) -> List[Resource]:
         metadata = doc.get("metadata") or {}
         name = metadata.get("name") or "unnamed"
         namespace = metadata.get("namespace") or "default"
+        # Workload labels live on the pod template, not the top-level metadata;
+        # merge both so label selectors can be resolved to real workloads.
+        labels = dict(metadata.get("labels") or {})
+        template_labels = (((doc.get("spec") or {}).get("template") or {}).get("metadata") or {}).get("labels")
+        if isinstance(template_labels, dict):
+            labels.update(template_labels)
         out.append(
             Resource(
                 id=f"{kind}.{namespace}/{name}",
@@ -215,7 +222,7 @@ def _kubernetes_resources(text: str, path: str) -> List[Resource]:
                     "name": name,
                     "namespace": namespace,
                     "apiVersion": doc.get("apiVersion", ""),
-                    "labels": metadata.get("labels") or {},
+                    "labels": labels,
                 },
             )
         )

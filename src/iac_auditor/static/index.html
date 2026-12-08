@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>IaC Intelligence Auditor</title>
 <link rel="stylesheet" href="/styles.css" />
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 </head>
 <body>
 <header class="topbar">
@@ -115,7 +116,7 @@
   <section id="view-graph" class="view">
     <article class="card">
       <h2>Resource dependency graph</h2>
-      <p class="muted small">Edges are Terraform references and Kubernetes Secret/ConfigMap/ServiceAccount bindings. Drag to pan; scroll to zoom.</p>
+      <p class="muted small">Edges are Terraform references, Kubernetes Secret/ConfigMap/ServiceAccount bindings and label selectors (Service → Deployment). Drag to pan; scroll to zoom.</p>
       <div class="graph-wrap"><svg id="graphSvg" viewBox="0 0 900 520" preserveAspectRatio="xMidYMid meet"></svg></div>
       <div id="graphStats" class="inventory"></div>
       <h3>Exposure paths</h3>
@@ -152,16 +153,16 @@
   </section>
 </main>
 
-<div id="keyModal" class="modal hidden" role="dialog" aria-modal="true">
-  <div class="modal-card">
-    <h2>API key</h2>
+<div id="keyModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="keyModalTitle">
+  <form class="modal-card" id="keyForm" autocomplete="off">
+    <h2 id="keyModalTitle">API key</h2>
     <p class="muted small">The key is stored in this browser only and sent as <code>X-API-Key</code>. Leave empty for read-only anonymous access.</p>
-    <input id="keyInput" type="password" placeholder="paste key" />
+    <input id="keyInput" type="password" placeholder="paste key" autocomplete="off" />
     <div class="row end">
       <button id="keyCancel" class="btn btn-ghost" type="button">Cancel</button>
-      <button id="keySave" class="btn" type="button">Save</button>
+      <button id="keySave" class="btn" type="submit">Save</button>
     </div>
-  </div>
+  </form>
 </div>
 
 <footer class="footer">

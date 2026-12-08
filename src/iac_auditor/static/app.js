@@ -131,7 +131,7 @@
     const score = scan ? scan.score : 0;
     const color = score >= 90 ? "#7ee787" : score >= 75 ? "#3fb6ff" : score >= 55 ? "#ffd93d" : "#ff5d5d";
     gauge.style.background = `conic-gradient(${color} ${(pct(score) / 100).toFixed(3)}turn, #1b2632 0turn)`;
-    $("#gaugeScore").textContent = scan ? Math.round(score * 10) / 10 : "—";
+    $("#gaugeScore").textContent = scan ? Number(score).toFixed(1) : "—";
 
     const grade = $("#gradeBadge");
     grade.textContent = scan ? scan.grade : "—";
@@ -168,11 +168,18 @@
       )
     );
 
-    const top = (scan && scan.summary && scan.summary.top_rules) || [];
+    const top = ((scan && scan.summary && scan.summary.top_rules) || []).slice(0, 6);
     $("#topRules").replaceChildren(
       ...(top.length
-        ? top.map((item) => el("li", {}, el("span", {}, `${item.rule_id}`), el("span", { class: "count" }, `${item.count}×`)))
-        : [el("li", {}, el("span", { class: "muted" }, "No findings"), "")])
+        ? top.map((item) =>
+            el(
+              "li",
+              {},
+              el("span", { class: "rule-id" }, item.rule_id),
+              el("span", { class: "count" }, `${item.count}×`)
+            )
+          )
+        : [el("li", {}, el("span", { class: "muted" }, "No findings"))])
     );
 
     const inventory = (scan && scan.graph && scan.graph.nodes) || [];
@@ -257,12 +264,12 @@
     const index = new Map();
     nodes.forEach((node, i) => {
       const angle = (i / Math.max(1, nodes.length)) * Math.PI * 2;
-      const radius = Math.min(width, height) * 0.34;
+      const radius = Math.min(width, height) * 0.40;
       positions.set(node.id, { x: width / 2 + Math.cos(angle) * radius, y: height / 2 + Math.sin(angle) * radius, vx: 0, vy: 0 });
       index.set(node.id, i);
     });
     const links = edges.filter((e) => positions.has(e.source) && positions.has(e.target));
-    const iterations = 260;
+    const iterations = 380;
     for (let step = 0; step < iterations; step++) {
       const cooling = 1 - step / iterations;
       // repulsion
@@ -274,8 +281,8 @@
           let dx = b.x - a.x;
           let dy = b.y - a.y;
           const dist2 = dx * dx + dy * dy + 0.01;
-          if (dist2 > 90000) continue;
-          const force = 2200 / dist2;
+          if (dist2 > 260000) continue;
+          const force = 9000 / dist2;
           const dist = Math.sqrt(dist2);
           dx /= dist;
           dy /= dist;
@@ -292,7 +299,7 @@
         const dx = b.x - a.x;
         const dy = b.y - a.y;
         const dist = Math.sqrt(dx * dx + dy * dy) + 0.01;
-        const force = (dist - 110) * 0.012 * cooling;
+        const force = (dist - 150) * 0.008 * cooling;
         a.vx += (dx / dist) * force;
         a.vy += (dy / dist) * force;
         b.vx -= (dx / dist) * force;
@@ -300,8 +307,8 @@
       }
       // center gravity + integration
       for (const point of positions.values()) {
-        point.vx += (width / 2 - point.x) * 0.0016;
-        point.vy += (height / 2 - point.y) * 0.0016;
+        point.vx += (width / 2 - point.x) * 0.0006;
+        point.vy += (height / 2 - point.y) * 0.0006;
         point.x += point.vx;
         point.y += point.vy;
         point.vx *= 0.82;
@@ -348,19 +355,21 @@
       return node;
     };
 
-    const edgeLayer = make("g", { stroke: "#243447", "stroke-width": "1.1" });
+    const viewport = make("g", { id: "graphViewport" });
+    const edgeLayer = make("g", { stroke: "#2b3f57", "stroke-width": "1.2" });
     for (const link of links) {
       const a = positions.get(link.source);
       const b = positions.get(link.target);
       if (!a || !b) continue;
-      edgeLayer.append(make("line", { x1: a.x, y1: a.y, x2: b.x, y2: b.y, opacity: "0.65" }));
+      edgeLayer.append(make("line", { x1: a.x, y1: a.y, x2: b.x, y2: b.y, opacity: "0.8" }));
     }
-    svg.append(edgeLayer);
+    viewport.append(edgeLayer);
 
     const nodeLayer = make("g", {});
-    for (const node of nodes) {
+    const showLabels = nodes.length <= 28;
+    nodes.forEach((node, nodeIndex) => {
       const point = positions.get(node.id);
-      if (!point) continue;
+      if (!point) return;
       const severity = severityByResource.get(node.id);
       const fill = severity ? COLORS[severity] : "#2f4a63";
       const circle = make("circle", {
@@ -376,38 +385,72 @@
       title.textContent = `${node.id}\nkind: ${node.kind}\ndependents: ${node.dependents}\ndependencies: ${node.dependencies}${severity ? `\nseverity: ${severity}` : ""}`;
       circle.append(title);
       nodeLayer.append(circle);
-      if (nodes.length <= 34) {
+      if (showLabels) {
         const label = make("text", {
           x: point.x,
-          y: point.y - 11,
-          fill: "#9db4cc",
-          "font-size": "9",
+          y: point.y + (nodeIndex % 2 === 0 ? -12 : 17),
+          fill: "#b6c9dd",
+          "font-size": "9.5",
           "text-anchor": "middle",
+          stroke: "#0a1219",
+          "stroke-width": "3",
+          "paint-order": "stroke",
+          "stroke-linejoin": "round",
         });
-        label.textContent = node.id.length > 30 ? node.id.slice(0, 28) + "…" : node.id;
+        label.textContent = node.id.length > 26 ? node.id.slice(0, 24) + "…" : node.id;
         nodeLayer.append(label);
       }
-    }
-    svg.append(nodeLayer);
+    });
+    viewport.append(nodeLayer);
+    svg.append(viewport);
+
+    // Pan (drag) and zoom (wheel) by transforming the viewport group.
+    const view = { x: 0, y: 0, k: 1 };
+    const applyView = () => viewport.setAttribute("transform", `translate(${view.x} ${view.y}) scale(${view.k})`);
+    applyView();
+    let drag = null;
+    svg.onpointerdown = (event) => {
+      drag = { x: event.clientX, y: event.clientY, startX: view.x, startY: view.y };
+      svg.setPointerCapture(event.pointerId);
+    };
+    svg.onpointermove = (event) => {
+      if (!drag) return;
+      const scale = width / svg.clientWidth;
+      view.x = drag.startX + (event.clientX - drag.x) * scale;
+      view.y = drag.startY + (event.clientY - drag.y) * scale;
+      applyView();
+    };
+    svg.onpointerup = () => {
+      drag = null;
+    };
+    svg.onwheel = (event) => {
+      event.preventDefault();
+      const next = Math.min(4, Math.max(0.4, view.k * (event.deltaY < 0 ? 1.12 : 0.89)));
+      view.k = next;
+      applyView();
+    };
 
     const stats = graph.stats || {};
+    const unresolved = stats.unresolved_edges ?? (graph.unresolved_edges || []).length;
     $("#graphStats").replaceChildren(
-      el("div", { class: "item" }, el("span", {}, "nodes"), el("strong", {}, String(stats.nodes || nodes.length))),
-      el("div", { class: "item" }, el("span", {}, "edges"), el("strong", {}, String(stats.edges || links.length))),
+      el("div", { class: "item" }, el("span", {}, "nodes"), el("strong", {}, String(stats.nodes ?? nodes.length))),
+      el("div", { class: "item" }, el("span", {}, "edges"), el("strong", {}, String(stats.edges ?? links.length))),
+      el("div", { class: "item" }, el("span", {}, "unresolved refs"), el("strong", {}, String(unresolved))),
       el("div", { class: "item" }, el("span", {}, "cycles"), el("strong", {}, String((graph.cycles || []).length)))
     );
 
     const paths = (graph.exposure_paths || []).slice(0, 6);
     $("#exposurePaths").replaceChildren(
       ...(paths.length
-        ? paths.map((path) =>
-            el(
+        ? paths.map((path) => {
+            const first = path.reachable.map((entry) => entry[0]).slice(0, 2).join(", ");
+            return el(
               "li",
               {},
               el("span", {}, `${path.origin} → ${path.count} reachable`),
-              el("span", { class: "count" }, path.reachable.slice(0, 3).map((r) => r[0]).join(", "))
-            )
-          )
+              el("span", { class: "count", title: path.reachable.map((entry) => entry[0]).join("\n") }, first.length > 52 ? first.slice(0, 50) + "…" : first)
+            );
+          })
         : [el("li", {}, el("span", { class: "muted" }, "No exposure paths detected"))])
     );
   }
@@ -451,7 +494,9 @@
     const needle = ($("#ruleSearch").value || "").trim().toLowerCase();
     const rules = state.rules.filter((rule) => {
       if (!needle) return true;
-      return `${rule.id} ${rule.title} ${rule.description} ${rule.tags.join(" ")}`.toLowerCase().includes(needle);
+      return `${rule.id} ${rule.title} ${rule.description} ${rule.tags.join(" ")} ${rule.formats.join(" ")} ${rule.category}`
+        .toLowerCase()
+        .includes(needle);
     });
     $("#ruleCount").textContent = `${rules.length} of ${state.rules.length} rules`;
     $("#rulesList").replaceChildren(
@@ -557,7 +602,10 @@
         method: "POST",
         body: JSON.stringify({ project, source: "dashboard-upload", files }),
       });
-      banner(`Scan complete: score ${result.score} (${result.grade}) with ${result.findings_count} findings.`, "ok");
+      banner(
+        `Scan complete: score ${Number(result.score).toFixed(1)} (${result.grade}) with ${result.findings_count} findings.`,
+        "ok"
+      );
       state.staged.clear();
       renderStaged();
       await refreshScans(result.id);
@@ -629,7 +677,7 @@
     $("#sampleButton").disabled = true;
     try {
       const result = await api("/api/v1/scans/sample", { method: "POST" });
-      banner(`Demo corpus scanned: score ${result.score} (${result.grade}).`, "ok");
+      banner(`Demo corpus scanned: score ${Number(result.score).toFixed(1)} (${result.grade}).`, "ok");
       await refreshScans(result.id);
     } catch (error) {
       banner(`Demo scan failed: ${error.message}`, "error");
@@ -644,13 +692,17 @@
     $("#keyModal").classList.remove("hidden");
   });
   $("#keyCancel").addEventListener("click", () => $("#keyModal").classList.add("hidden"));
-  $("#keySave").addEventListener("click", () => {
+  $("#keyForm").addEventListener("submit", (event) => {
+    event.preventDefault();
     const value = $("#keyInput").value.trim();
     if (value) localStorage.setItem("iac.apiKey", value);
     else localStorage.removeItem("iac.apiKey");
     $("#keyModal").classList.add("hidden");
     renderAuth();
     refreshScans(state.scan && state.scan.id).catch(() => {});
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") $("#keyModal").classList.add("hidden");
   });
 
   // -------------------------------------------------------------- boot

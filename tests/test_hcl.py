@@ -77,6 +77,31 @@ def test_extract_references_skips_meta_scopes():
     assert refs == {"aws_s3_bucket.logs"}
 
 
+def test_extract_references_ignores_string_literals():
+    # "m5.24xlarge" looks exactly like a reference but is an attribute value.
+    refs = hcl.extract_references(
+        'instance_type = "m5.24xlarge"\ninstance_class = "db.t3.medium"\nsg = aws_security_group.api.id'
+    )
+    assert refs == {"aws_security_group.api"}
+
+
+def test_extract_references_reads_interpolation_content():
+    refs = hcl.extract_references('name = "app-${aws_vpc.main.id}-${var.env}"')
+    assert refs == {"aws_vpc.main"}
+
+
+def test_extract_references_ignores_comments():
+    refs = hcl.extract_references('# see aws_s3_bucket.old.id\nx = aws_s3_bucket.new.id')
+    assert refs == {"aws_s3_bucket.new"}
+
+
+def test_loader_refs_exclude_attribute_values(sample_tf):
+    project = parse_files([("main.tf", sample_tf)])
+    instance = next(r for r in project.resources if r.id == "aws_instance.worker")
+    assert "m5.24xlarge" not in instance.refs
+    assert not any(ref.startswith("m5.") for ref in instance.refs)
+
+
 def test_loader_normalizes_resource_blocks(sample_tf):
     project = parse_files([("main.tf", sample_tf)])
     ids = {r.id for r in project.resources}

@@ -165,7 +165,7 @@ src/iac_auditor/
   cli.py         command line interface
   static/        offline dashboard (index.html, styles.css, app.js)
   samples/corpus deliberately insecure demo infrastructure
-tests/           72 test cases across 7 modules
+tests/           69 test cases across 7 modules
 docs/            API.md, RULES.md
 ```
 
