@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>IaC Intelligence Auditor</title>
+<link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">◈</span>
+    <div>
+      <h1>IaC Intelligence Auditor</h1>
+      <p class="tagline">Terraform · Kubernetes · Dockerfile posture analysis</p>
+    </div>
+  </div>
+  <div class="topbar-actions">
+    <span id="authState" class="pill pill-muted">checking auth…</span>
+    <button id="keyButton" class="btn btn-ghost" type="button">API key</button>
+  </div>
+</header>
+
+<nav class="tabs" id="tabs" role="tablist">
+  <button class="tab active" data-view="overview" role="tab">Overview</button>
+  <button class="tab" data-view="findings" role="tab">Findings</button>
+  <button class="tab" data-view="graph" role="tab">Dependency graph</button>
+  <button class="tab" data-view="compliance" role="tab">Compliance</button>
+  <button class="tab" data-view="rules" role="tab">Rules</button>
+  <button class="tab" data-view="scans" role="tab">Scans</button>
+</nav>
+
+<main>
+  <div id="banner" class="banner hidden" role="status"></div>
+
+  <!-- OVERVIEW ------------------------------------------------------------>
+  <section id="view-overview" class="view active">
+    <div class="grid two">
+      <article class="card score-card">
+        <h2>Posture score</h2>
+        <div class="gauge-wrap">
+          <div class="gauge" id="gauge"><span id="gaugeScore">—</span></div>
+          <div class="gauge-meta">
+            <div id="gradeBadge" class="grade">—</div>
+            <p id="scoreCaption" class="muted">No scan selected</p>
+          </div>
+        </div>
+        <div class="severity-bars" id="severityBars"></div>
+      </article>
+
+      <article class="card">
+        <h2>Run a scan</h2>
+        <div class="field">
+          <label for="projectName">Project name</label>
+          <input id="projectName" type="text" value="my-platform" maxlength="200" />
+        </div>
+        <div id="dropzone" class="dropzone" tabindex="0">
+          <strong>Drop IaC files here</strong>
+          <span>or click to choose .tf, .yaml, .yml, Dockerfile</span>
+          <input id="fileInput" type="file" multiple hidden />
+        </div>
+        <div class="row">
+          <button id="scanButton" class="btn" type="button" disabled>Scan files</button>
+          <button id="sampleButton" class="btn btn-ghost" type="button">Scan demo corpus</button>
+        </div>
+        <p id="stagedList" class="muted small">No files staged.</p>
+      </article>
+    </div>
+
+    <div class="grid two">
+      <article class="card">
+        <h2>Category posture</h2>
+        <div id="categoryGrid" class="category-grid"></div>
+      </article>
+      <article class="card">
+        <h2>Top rule violations</h2>
+        <ul id="topRules" class="list"></ul>
+      </article>
+    </div>
+
+    <article class="card">
+      <h2>Inventory</h2>
+      <div id="inventory" class="inventory"></div>
+    </article>
+  </section>
+
+  <!-- FINDINGS ------------------------------------------------------------>
+  <section id="view-findings" class="view">
+    <div class="toolbar">
+      <select id="severityFilter">
+        <option value="">All severities</option>
+        <option value="critical">Critical</option>
+        <option value="high">High</option>
+        <option value="medium">Medium</option>
+        <option value="low">Low</option>
+        <option value="info">Info</option>
+      </select>
+      <select id="categoryFilter">
+        <option value="">All categories</option>
+        <option value="security">Security</option>
+        <option value="compliance">Compliance</option>
+        <option value="reliability">Reliability</option>
+        <option value="cost">Cost</option>
+      </select>
+      <input id="searchBox" type="search" placeholder="Search rule, resource, message…" />
+      <span class="spacer"></span>
+      <a id="downloadSarif" class="btn btn-ghost" href="#" >SARIF</a>
+      <a id="downloadMd" class="btn btn-ghost" href="#" >Markdown</a>
+      <a id="downloadJson" class="btn btn-ghost" href="#" >JSON</a>
+    </div>
+    <div id="findingsList" class="findings"></div>
+  </section>
+
+  <!-- GRAPH --------------------------------------------------------------->
+  <section id="view-graph" class="view">
+    <article class="card">
+      <h2>Resource dependency graph</h2>
+      <p class="muted small">Edges are Terraform references and Kubernetes Secret/ConfigMap/ServiceAccount bindings. Drag to pan; scroll to zoom.</p>
+      <div class="graph-wrap"><svg id="graphSvg" viewBox="0 0 900 520" preserveAspectRatio="xMidYMid meet"></svg></div>
+      <div id="graphStats" class="inventory"></div>
+      <h3>Exposure paths</h3>
+      <ul id="exposurePaths" class="list"></ul>
+    </article>
+  </section>
+
+  <!-- COMPLIANCE ---------------------------------------------------------->
+  <section id="view-compliance" class="view">
+    <div id="complianceGrid" class="grid two"></div>
+  </section>
+
+  <!-- RULES --------------------------------------------------------------->
+  <section id="view-rules" class="view">
+    <div class="toolbar">
+      <input id="ruleSearch" type="search" placeholder="Filter rules…" />
+      <span class="spacer"></span>
+      <span id="ruleCount" class="muted"></span>
+    </div>
+    <div id="rulesList" class="rules"></div>
+  </section>
+
+  <!-- SCANS --------------------------------------------------------------->
+  <section id="view-scans" class="view">
+    <article class="card">
+      <h2>Scan history</h2>
+      <table class="table">
+        <thead>
+          <tr><th>Project</th><th>Score</th><th>Grade</th><th>Findings</th><th>Resources</th><th>When</th><th></th></tr>
+        </thead>
+        <tbody id="scansTable"></tbody>
+      </table>
+    </article>
+  </section>
+</main>
+
+<div id="keyModal" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="modal-card">
+    <h2>API key</h2>
+    <p class="muted small">The key is stored in this browser only and sent as <code>X-API-Key</code>. Leave empty for read-only anonymous access.</p>
+    <input id="keyInput" type="password" placeholder="paste key" />
+    <div class="row end">
+      <button id="keyCancel" class="btn btn-ghost" type="button">Cancel</button>
+      <button id="keySave" class="btn" type="button">Save</button>
+    </div>
+  </div>
+</div>
+
+<footer class="footer">
+  <span id="footerMeta">IaC Intelligence Auditor</span>
+  <span class="muted">Static analysis results require human review.</span>
+</footer>
+
+<script src="/app.js"></script>
+</body>
+</html>

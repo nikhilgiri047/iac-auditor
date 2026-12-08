@@ -1,0 +1,42 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payments-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: payments-api
+  template:
+    metadata:
+      labels:
+        app: payments-api
+    spec:
+      hostNetwork: true
+      containers:
+        - name: api
+          image: registry.example.com/payments-api:latest
+          imagePullPolicy: Always
+          env:
+            - name: DATABASE_URL
+              value: postgres://ledger_admin:SuperSecret123!@ledger.internal:5432/payments
+            - name: STRIPE_API_KEY
+              value: sk_live_51H8xQ2abcdefghijklmnop
+            - name: SESSION_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: payments-secrets
+                  key: session
+          ports:
+            - containerPort: 8080
+          securityContext:
+            privileged: true
+            runAsUser: 0
+          volumeMounts:
+            - name: docker-sock
+              mountPath: /var/run/docker.sock
+      volumes:
+        - name: docker-sock
+          hostPath:
+            path: /var/run/docker.sock
+            type: Socket

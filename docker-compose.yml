@@ -1,0 +1,35 @@
+services:
+  auditor:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: iac-auditor:1.0.0
+    container_name: iac-auditor
+    ports:
+      - "8000:8000"
+    environment:
+      IAC_ADMIN_KEY: ${IAC_ADMIN_KEY:?set IAC_ADMIN_KEY in .env}
+      IAC_VIEWER_KEY: ${IAC_VIEWER_KEY:-}
+      IAC_ALLOW_ANONYMOUS_READS: ${IAC_ALLOW_ANONYMOUS_READS:-false}
+      IAC_DATABASE_URL: sqlite:////app/data/iac_auditor.db
+      IAC_SEED_DEMO: ${IAC_SEED_DEMO:-true}
+      IAC_RATE_LIMIT_PER_MINUTE: ${IAC_RATE_LIMIT_PER_MINUTE:-240}
+    volumes:
+      - auditor-data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).status == 200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  auditor-data:
