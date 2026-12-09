@@ -3,32 +3,44 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="theme-color" content="#060a0f" />
 <title>IaC Intelligence Auditor</title>
 <link rel="stylesheet" href="/styles.css" />
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 </head>
 <body>
+<div class="plotter-frame" aria-hidden="true"></div>
+<div class="plotter-grain" aria-hidden="true"></div>
+
 <header class="topbar">
   <div class="brand">
-    <span class="logo" aria-hidden="true">◈</span>
-    <div>
+    <span class="logo" aria-hidden="true">
+      <svg viewBox="0 0 32 32" width="30" height="30" fill="none">
+        <path d="M4 16h6M22 16h6M16 4v6M16 22v6" stroke="currentColor" stroke-width="1.3" stroke-linecap="square"/>
+        <rect x="9.5" y="9.5" width="13" height="13" stroke="currentColor" stroke-width="1.3"/>
+        <rect x="14" y="14" width="4" height="4" fill="currentColor"/>
+      </svg>
+    </span>
+    <div class="brand-text">
       <h1>IaC Intelligence Auditor</h1>
-      <p class="tagline">Terraform · Kubernetes · Dockerfile posture analysis</p>
+      <p class="tagline">terraform · kubernetes · dockerfile — posture analysis</p>
     </div>
   </div>
   <div class="topbar-actions">
+    <span class="clock" id="clock" aria-hidden="true">--:--:-- utc</span>
     <span id="authState" class="pill pill-muted">checking auth…</span>
     <button id="keyButton" class="btn btn-ghost" type="button">API key</button>
   </div>
 </header>
 
-<nav class="tabs" id="tabs" role="tablist">
+<nav class="tabs" id="tabs" role="tablist" aria-label="Audit views">
   <button class="tab active" data-view="overview" role="tab">Overview</button>
   <button class="tab" data-view="findings" role="tab">Findings</button>
   <button class="tab" data-view="graph" role="tab">Dependency graph</button>
   <button class="tab" data-view="compliance" role="tab">Compliance</button>
   <button class="tab" data-view="rules" role="tab">Rules</button>
   <button class="tab" data-view="scans" role="tab">Scans</button>
+  <span class="tabs-rule" aria-hidden="true"></span>
 </nav>
 
 <main>
@@ -40,8 +52,11 @@
       <article class="card score-card">
         <h2>Posture score</h2>
         <div class="gauge-wrap">
-          <div class="gauge" id="gauge"><span id="gaugeScore">—</span></div>
+          <div class="dial">
+            <div class="gauge" id="gauge"><span id="gaugeScore">—</span></div>
+          </div>
           <div class="gauge-meta">
+            <p class="gauge-label" aria-hidden="true">grade</p>
             <div id="gradeBadge" class="grade">—</div>
             <p id="scoreCaption" class="muted">No scan selected</p>
           </div>
@@ -56,6 +71,7 @@
           <input id="projectName" type="text" value="my-platform" maxlength="200" />
         </div>
         <div id="dropzone" class="dropzone" tabindex="0">
+          <span class="dropzone-corner" aria-hidden="true"></span>
           <strong>Drop IaC files here</strong>
           <span>or click to choose .tf, .yaml, .yml, Dockerfile</span>
           <input id="fileInput" type="file" multiple hidden />
@@ -88,7 +104,7 @@
   <!-- FINDINGS ------------------------------------------------------------>
   <section id="view-findings" class="view">
     <div class="toolbar">
-      <select id="severityFilter">
+      <select id="severityFilter" aria-label="Severity">
         <option value="">All severities</option>
         <option value="critical">Critical</option>
         <option value="high">High</option>
@@ -96,18 +112,19 @@
         <option value="low">Low</option>
         <option value="info">Info</option>
       </select>
-      <select id="categoryFilter">
+      <select id="categoryFilter" aria-label="Category">
         <option value="">All categories</option>
         <option value="security">Security</option>
         <option value="compliance">Compliance</option>
         <option value="reliability">Reliability</option>
         <option value="cost">Cost</option>
       </select>
-      <input id="searchBox" type="search" placeholder="Search rule, resource, message…" />
+      <input id="searchBox" type="search" placeholder="Search rule, resource, message…" aria-label="Search findings" />
       <span class="spacer"></span>
-      <a id="downloadSarif" class="btn btn-ghost" href="#" >SARIF</a>
-      <a id="downloadMd" class="btn btn-ghost" href="#" >Markdown</a>
-      <a id="downloadJson" class="btn btn-ghost" href="#" >JSON</a>
+      <span class="export-label" aria-hidden="true">export</span>
+      <a id="downloadSarif" class="btn btn-ghost" href="#">SARIF</a>
+      <a id="downloadMd" class="btn btn-ghost" href="#">Markdown</a>
+      <a id="downloadJson" class="btn btn-ghost" href="#">JSON</a>
     </div>
     <div id="findingsList" class="findings"></div>
   </section>
@@ -132,7 +149,7 @@
   <!-- RULES --------------------------------------------------------------->
   <section id="view-rules" class="view">
     <div class="toolbar">
-      <input id="ruleSearch" type="search" placeholder="Filter rules…" />
+      <input id="ruleSearch" type="search" placeholder="Filter rules…" aria-label="Filter rules" />
       <span class="spacer"></span>
       <span id="ruleCount" class="muted"></span>
     </div>
@@ -143,18 +160,21 @@
   <section id="view-scans" class="view">
     <article class="card">
       <h2>Scan history</h2>
-      <table class="table">
-        <thead>
-          <tr><th>Project</th><th>Score</th><th>Grade</th><th>Findings</th><th>Resources</th><th>When</th><th></th></tr>
-        </thead>
-        <tbody id="scansTable"></tbody>
-      </table>
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr><th>Project</th><th>Score</th><th>Grade</th><th>Findings</th><th>Resources</th><th>When</th><th></th></tr>
+          </thead>
+          <tbody id="scansTable"></tbody>
+        </table>
+      </div>
     </article>
   </section>
 </main>
 
 <div id="keyModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="keyModalTitle">
   <form class="modal-card" id="keyForm" autocomplete="off">
+    <p class="eyebrow">access console</p>
     <h2 id="keyModalTitle">API key</h2>
     <p class="muted small">The key is stored in this browser only and sent as <code>X-API-Key</code>. Leave empty for read-only anonymous access.</p>
     <input id="keyInput" type="password" placeholder="paste key" autocomplete="off" />
@@ -167,9 +187,11 @@
 
 <footer class="footer">
   <span id="footerMeta">IaC Intelligence Auditor</span>
+  <span class="spacer"></span>
   <span class="muted">Static analysis results require human review.</span>
 </footer>
 
+<script src="/instrument.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

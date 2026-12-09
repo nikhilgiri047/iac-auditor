@@ -5,11 +5,15 @@ Static analysis, risk scoring and compliance mapping for **Terraform**, **Kubern
 No cloud credentials, no network calls and no AI APIs: the auditor reads files you give it and reasons about them with 51 deterministic, tested rules.
 
 ```
-Score 61.4/100  grade D   resources 21   files 4
-Rules evaluated 51   duration 4 ms
+Score 1.0/100  grade F   resources 21   files 5
+Rules evaluated 51   duration 1 ms
 
-critical: 9  high: 15  medium: 23  low: 17  info: 1
+critical: 10  high: 15  medium: 23  low: 17  info: 1
 ```
+
+The sample corpus is deliberately hostile (privileged containers, `hostNetwork`, literal
+secrets in env vars, a public bucket), so it pins near zero — that is the model working,
+not a bug. Well-configured repositories land in the 70–100 range.
 
 ---
 
