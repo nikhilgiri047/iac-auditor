@@ -2,6 +2,11 @@
 
 Offline static analysis, risk scoring, and compliance mapping for Terraform, Kubernetes, and Dockerfile configurations.
 
+![tests](https://img.shields.io/badge/tests-69%20passing-brightgreen)
+![runtime deps](https://img.shields.io/badge/runtime%20deps-0-blue)
+![network](https://img.shields.io/badge/network-offline-lightgrey)
+![license](https://img.shields.io/badge/license-MIT-green)
+
 One Node process. Zero npm dependencies. Zero network calls. 51 tested rules.
 
 ## What it does
@@ -32,6 +37,9 @@ npm start          # http://127.0.0.1:8080
 - Well-configured repositories land in the 70–100 range
 
 ## Why it matters
+
+## Contributing
+See CONTRIBUTING.md.
 
 Reviewers cannot catch cloud misconfigurations by eye across hundreds of files, and most scanners stop at "here is a problem." This project does four things together: parses real IaC, applies 51 rules, builds a resource graph, and maps findings to audit controls.
 
