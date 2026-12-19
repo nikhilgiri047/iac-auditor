@@ -1,65 +1,97 @@
-# IaC Auditor
+<div align="center">
+  <img src="docs/banner.svg" alt="IaC Auditor banner" width="100%" />
+</div>
 
-Offline static analysis, risk scoring, and compliance mapping for Terraform, Kubernetes, and Dockerfile configurations. Built for DevOps and security teams who need 51 rules across four categories.
+<p align="center">
+  <a href="https://github.com/nikhilgiri047/iac-auditor/actions/workflows/ci.yml"><img src="https://github.com/nikhilgiri047/iac-auditor/actions/workflows/ci.yml/badge.svg" alt="CI status" /></a>
+  <a href="https://github.com/nikhilgiri047/iac-auditor/releases"><img src="https://img.shields.io/github/v/release/nikhilgiri047/iac-auditor?color=7c3aed&label=release" alt="Latest release" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-22c55e.svg" alt="MIT license" /></a>
+  <img src="https://img.shields.io/badge/runtime-Python%203.10%2B-3776AB?logo=python&logoColor=white" alt="Python 3.10+" />
+  <a href="https://github.com/nikhilgiri047/iac-auditor/stargazers"><img src="https://img.shields.io/github/stars/nikhilgiri047/iac-auditor?style=social" alt="GitHub stars" /></a>
+</p>
 
-![IaC Auditor dashboard](docs/screenshots/overview.png)
+<h3 align="center">Parse Terraform, Kubernetes, and Dockerfiles, apply 51 rules, and map findings to audit controls.</h3>
 
-## Quick start
+<p align="center">Offline static analysis and compliance mapping for Terraform, Kubernetes, and Dockerfile configurations with 51 rules, resource graph, and SARIF output.</p>
 
-```bash
-cd iac-auditor
-npm test           # 69 tests, node --test
-npm run lint       # syntax check
-npm start          # http://127.0.0.1:8080
-```
+<p align="center">
+  <a href="#quick-start"><strong>Quick start</strong></a> &middot;
+  <a href="#key-features"><strong>Features</strong></a> &middot;
+  <a href="#how-it-works"><strong>How it works</strong></a> &middot;
+  <a href="https://github.com/nikhilgiri047/iac-auditor/discussions"><strong>Discussions</strong></a>
+</p>
 
-Expected: a local dashboard opens with risk scores for Terraform/K8s/Dockerfile configurations and a resource graph.
+<p align="center">
+  <img src="docs/screenshots/overview.png" alt="IaC Auditor dashboard" width="100%" />
+</p>
 
-## Why it exists
+## Why IaC Auditor?
 
-Reviewers cannot catch cloud misconfigurations by eye across hundreds of files, and most scanners stop at "here is a problem." This project does four things together: parses real IaC, applies 51 rules, builds a resource graph, and maps findings to audit controls (CIS AWS/Kubernetes/Docker, SOC 2, ISO 27001, NIST 800-53).
+Reviewers cannot catch cloud misconfigurations by eye across hundreds of files, and most scanners stop at "here is a problem." IaC Auditor parses real IaC, applies 51 rules, builds a resource graph, and maps findings to CIS, SOC 2, ISO 27001, and NIST 800-53 controls.
+
+| | IaC Auditor | Typical alternative |
+| --- | :---: | :---: |
+| Parses IaC without external parser libraries | Yes | Needs Terraform/Kubectl |
+| Maps findings to audit controls | Yes | Separate compliance tool |
+| Resource graph and internet exposure paths | Yes | Rarely |
 
 ## Who it's for
 
-- DevOps teams managing Terraform and K8s configurations
-- Security engineers auditing compliance across infrastructure as code
-- Teams enforcing CIS, SOC 2, ISO 27001, or NIST 800-53 controls
-- Anyone who needs SARIF, Markdown, or JSON output from IaC analysis
+- DevOps teams managing Terraform and Kubernetes
+- Security engineers auditing infrastructure as code
+- Teams enforcing CIS, SOC 2, ISO 27001, or NIST 800-53
 
 ## Key features
 
-- Parses real IaC with no external parser dependency (own HCL2 subset parser, safe YAML loader, Dockerfile instruction stream)
-- Applies 51 rules across security, compliance, reliability, and cost — each with severity, category, evidence, and remediation
-- Builds a resource graph so you can see what depends on what, which resources nothing references, and which internet-facing resources reach the data layer
-- Maps findings to audit controls (CIS AWS/Kubernetes/Docker, SOC 2, ISO 27001, NIST 800-53)
-- Emits SARIF, Markdown, and JSON output
-- Sample corpus deliberately hostile (privileged containers, hostNetwork, literal secrets, a public bucket) so it pins near zero — that is the model working, not a bug
-- Well-configured repositories land in the 70–100 range
+- Own HCL2 subset parser, safe YAML loader, and Dockerfile instruction parser — no external parser dependency
+- 51 rules across security, compliance, reliability, and cost with severity, category, and evidence
+- Resource graph: dependencies, unreferenced resources, and internet exposure paths
+- Compliance mapping to CIS AWS/Kubernetes/Docker, SOC 2, ISO 27001, and NIST 800-53
+- SARIF, Markdown, and JSON output
+- Hostile sample corpus for testing and demos
+- Local dashboard with risk scores and resource graph
 
-## Badges
+## Quick start
 
-![tests](https://img.shields.io/badge/tests-69%20passing-brightgreen)
-![runtime deps](https://img.shields.io/badge/runtime%20deps-0-blue)
-![network](https://img.shields.io/badge/network-offline-lightgrey)
-![license](https://img.shields.io/badge/license-MIT-green)
+**Requirements:** Python 3.10+. Python standard library only.
+
+```bash
+python -m pip install -e ".[dev]"
+iac-auditor scan src/iac_auditor/samples/corpus
+uvicorn iac_auditor.main:app --port 8000
+```
+
+A rule-by-rule report in the terminal, then a dashboard at http://127.0.0.1:8000.
+
+## Usage
+
+```bash
+iac-auditor scan ./infra --format sarif --output report.sarif
+iac-auditor rules
+```
+
+## How it works
+
+The analysis is deterministic and explainable. Core building blocks:
+
+- Resource dependency graph analysis
+- Policy compliance mapping
+- Risk scoring across findings
+
+Every result is computed locally. No cloud calls, no telemetry, no hidden heuristics.
 
 ## Documentation
 
-- `docs/` — rule reference, audit control mapping, SARIF output guide
+- [`docs/`](docs/) — architecture, API, and benchmarks (API.md, RULES.md)
+- [PRIOR_ART.md](PRIOR_ART.md) — prior art and where this project adds value
+- [SECURITY.md](SECURITY.md) — how to report a vulnerability
+- [CONTRIBUTING.md](CONTRIBUTING.md) — development setup and pull request rules
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — community standards
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## Security
-
-See [SECURITY.md](SECURITY.md).
-
-
-## Star History
-
-[![Star History Chart](https://api.star-history.com/svg?repos=nikhilgiri047/iac-auditor&type=Date)](https://star-history.com/#nikhilgiri047/iac-auditor&Date)
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first, run the test suite, and keep changes focused.
 
 ## License
 
-MIT
+MIT &copy; [nikhilgiri047](https://github.com/nikhilgiri047/iac-auditor). See [LICENSE](LICENSE).
